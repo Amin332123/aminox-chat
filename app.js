@@ -5,6 +5,8 @@ const DEFAULTS = {
   apiUrl: "https://seen-todd-dimensions-texts.trycloudflare.com/v1",
   apiKey: "",
   model: "qwen3-4b-fast",
+  toolServerUrl: "http://127.0.0.1:8765",
+  toolToken: "",
   systemPrompt:
     "You are AMINOX, a helpful AI assistant. Answer clearly and concisely, in simple words. " +
     "Be accurate: if you don't know something, say you don't know instead of inventing. " +
@@ -151,7 +153,86 @@ function scrollDown() {
   s.scrollTop = s.scrollHeight;
 }
 
+// ---------- tools (tools.js + tools_server.py) ----------
+function escHtml(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+async function handleTool(route, text) {
+  const T = window.AMINOX_TOOLS;
+  if (!activeChat()) newChat();
+  const chat = activeChat();
+  // displayText is what gets stored/shown (passwords are redacted there).
+  const displayText = route.displayText || text;
+  chat.messages.push({ role: "user", content: displayText });
+  if (chat.title === "New chat") chat.title = displayText.slice(0, 42);
+  saveChats(); renderSidebar(); renderMessages();
+
+  const pushAssistant = (markdown) => {
+    chat.messages.push({ role: "assistant", content: markdown });
+    saveChats();
+    const el = bubbleEl("assistant", markdown);
+    $("messages").appendChild(el);
+    addCodeCopyButtons(el);
+    scrollDown();
+  };
+
+  if (route.type === "list") {
+    await T.refresh();
+    pushAssistant(T.listToolsMarkdown());
+    return;
+  }
+
+  // Tool card (live UI only; the formatted result below is what history keeps)
+  const safeArgs = { ...(route.args || {}) };
+  if (safeArgs.password) safeArgs.password = "••••";
+  const cardWrap = document.createElement("div");
+  cardWrap.className = "msg assistant";
+  cardWrap.innerHTML = `<div class="who tool-who">🧰</div>
+    <div class="bubble"><div class="tool-card">
+      <div class="tool-card-head">
+        <span class="tool-spinner"></span>
+        <strong>${escHtml(route.title)}</strong>
+        <code>${escHtml(route.tool)}</code>
+        ${route.danger === "confirm" ? '<span class="danger-badge">⚠️ confirm</span>' : ""}
+      </div>
+      <div class="tool-card-args">${escHtml(JSON.stringify(safeArgs))}</div>
+      <div class="tool-card-status">Running…</div>
+      <details class="tool-card-raw hidden"><summary>Raw result (JSON)</summary><pre><code></code></pre></details>
+    </div></div>`;
+  $("messages").appendChild(cardWrap);
+  scrollDown();
+  const statusEl = cardWrap.querySelector(".tool-card-status");
+  const spinner = cardWrap.querySelector(".tool-spinner");
+
+  if (route.danger === "confirm") {
+    statusEl.textContent = "Waiting for your confirmation…";
+    const approved = await T.confirmAction(route);
+    if (!approved) {
+      spinner.remove();
+      statusEl.textContent = "🚫 Cancelled — nothing was changed.";
+      pushAssistant("🚫 Cancelled — nothing was changed on your machine.");
+      return;
+    }
+    route.confirmed = true;
+    statusEl.textContent = "Running…";
+  }
+
+  const result = await T.execute(route);
+  spinner.remove();
+  statusEl.textContent = (result.ok ? "✅ " : "⚠️ ") +
+    String(result.summary || "").split("\n")[0].slice(0, 220) +
+    (result.source === "browser" ? " (ran in browser)" : "");
+  const raw = cardWrap.querySelector(".tool-card-raw");
+  raw.classList.remove("hidden");
+  raw.querySelector("code").textContent = JSON.stringify(result, null, 2);
+  pushAssistant(T.formatResult(route, result));
+}
+
 async function send(text) {
+  const route = window.AMINOX_TOOLS ? window.AMINOX_TOOLS.route(text) : null;
+  if (route) return handleTool(route, text);
   if (!activeChat()) newChat();
   const chat = activeChat();
   chat.messages.push({ role: "user", content: text });
@@ -184,7 +265,9 @@ async function send(text) {
       },
       body: JSON.stringify({
         model: config.model,
-        messages: [{ role: "system", content: config.systemPrompt }, ...chat.messages],
+        messages: [{ role: "system", content: config.systemPrompt +
+          (window.AMINOX_TOOLS ? window.AMINOX_TOOLS.systemPromptAppendix() : "") },
+          ...chat.messages],
         temperature: parseFloat($("tempRange").value),
         max_tokens: 1024,
         stream: true,
@@ -337,6 +420,8 @@ function openSettings() {
   $("cfgKey").value = config.apiKey;
   $("cfgModel").value = config.model;
   $("cfgSystem").value = config.systemPrompt;
+  $("cfgToolUrl").value = config.toolServerUrl || "http://127.0.0.1:8765";
+  $("cfgToolToken").value = config.toolToken || "";
   $("settingsMsg").textContent = "";
   $("settingsModal").classList.remove("hidden");
 }
@@ -351,11 +436,14 @@ $("saveSettingsBtn").onclick = () => {
     apiKey: $("cfgKey").value.trim(),
     model: $("cfgModel").value.trim() || "qwen3-4b-fast",
     systemPrompt: $("cfgSystem").value.trim(),
+    toolServerUrl: $("cfgToolUrl").value.trim() || "http://127.0.0.1:8765",
+    toolToken: $("cfgToolToken").value.trim(),
   };
   localStorage.setItem("aminox-config", JSON.stringify(config));
   $("modelName").textContent = config.model;
   $("settingsMsg").textContent = "✅ Saved.";
   checkConnection();
+  if (window.AMINOX_TOOLS) window.AMINOX_TOOLS.refresh();
 };
 $("testConnBtn").onclick = async () => {
   $("settingsMsg").textContent = "Testing…";
@@ -380,5 +468,7 @@ $("modelName").textContent = config.model;
 if (chats.length) activeId = chats[0].id;
 renderSidebar();
 renderMessages();
+if (window.AMINOX_TOOLS)
+  window.AMINOX_TOOLS.init({ send, getConfig: () => config, toast });
 checkConnection();
 if (!config.apiKey) setTimeout(openSettings, 600);

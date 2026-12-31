@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AMINOX</title>
+<link rel="stylesheet" href="style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90' fill='%23D97757'>✳</text></svg>" />
+</head>
+<body>
+<div class="app">
+  <!-- ============ Sidebar ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <div class="logo"><span class="logo-mark">✳</span><span>AMINOX</span></div>
+      <button class="icon-btn" id="collapseBtn" title="Close sidebar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9.5" y1="4" x2="9.5" y2="20"/></svg>
+      </button>
+    </div>
+
+    <button class="new-chat-btn" id="newChatBtn">
+      <span class="plus">+</span><span>New chat</span><kbd>Ctrl K</kbd>
+    </button>
+
+    <div class="search-box">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+      <input id="searchInput" type="text" placeholder="Search chats" />
+    </div>
+
+    <div class="sidebar-label">Recents</div>
+    <nav class="chat-list" id="chatList"></nav>
+
+    <div class="sidebar-bottom">
+      <button class="settings-btn" id="settingsBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>
+        <span>Settings</span>
+      </button>
+      <div class="user-row">
+        <div class="avatar">M</div>
+        <div class="user-meta">
+          <div class="user-name">Mohamad</div>
+          <div class="user-plan" id="connStatus">● checking connection…</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ Main ============ -->
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn only-mobile" id="menuBtn">☰</button>
+        <button class="model-picker" id="modelPicker" title="Model settings">
+          <span id="modelName">qwen3-4b-fast</span>
+          <span class="model-sub">Qwen3 4B · Oracle VM</span>
+          <span class="chev">⌄</span>
+        </button>
+      </div>
+      <div class="topbar-right">
+        <span class="speed-badge" id="speedBadge"></span>
+        <button class="share-btn" id="shareBtn">Share</button>
+      </div>
+    </header>
+
+    <section class="chat-scroll" id="chatScroll">
+      <div class="welcome" id="welcome">
+        <div class="welcome-mark">✳</div>
+        <h1 id="greeting">Good evening, Mohamad</h1>
+        <div class="suggestions">
+          <button class="suggestion" data-q="Explain quantum computing in simple words"><span>💡</span>Explain quantum computing simply</button>
+          <button class="suggestion" data-q="Write a Python function that reverses a string, with explanation"><span>💻</span>Write Python code for me</button>
+          <button class="suggestion" data-q="Give me 5 ideas for an AI startup in Morocco"><span>🚀</span>AI startup ideas in Morocco</button>
+          <button class="suggestion" data-q="Help me write a professional email to a recruiter"><span>✉️</span>Write a professional email</button>
+          <button class="suggestion" data-q="Explain RAG (Retrieval-Augmented Generation) like I am a beginner"><span>📚</span>Explain RAG for beginners</button>
+          <button class="suggestion" data-q="Create a 7-day study plan to learn LangChain"><span>🗓️</span>7-day LangChain study plan</button>
+        </div>
+      </div>
+      <div class="messages" id="messages"></div>
+    </section>
+
+    <footer class="composer-wrap">
+      <div class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="How can I help you today?"></textarea>
+        <div class="composer-bar">
+          <div class="composer-left">
+            <button class="tool-btn" id="attachBtn" title="Attach (coming soon)">+</button>
+            <label class="temp-label" title="Temperature — low = precise, high = creative">
+              <span>🌡</span>
+              <input type="range" id="tempRange" min="0" max="1.5" step="0.1" value="0.7" />
+              <span id="tempVal">0.7</span>
+            </label>
+          </div>
+          <div class="composer-right">
+            <span class="char-count" id="charCount"></span>
+            <button class="send-btn" id="sendBtn" title="Send (Enter)" disabled>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+            </button>
+            <button class="stop-btn hidden" id="stopBtn" title="Stop generating">■</button>
+          </div>
+        </div>
+      </div>
+      <p class="disclaimer">AMINOX runs on your own Oracle VM · Qwen3-4B · AI can make mistakes — verify important information</p>
+    </footer>
+  </main>
+</div>
+
+<!-- ============ Settings modal ============ -->
+<div class="modal-backdrop hidden" id="settingsModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Settings</h2>
+      <button class="icon-btn" id="closeSettings">✕</button>
+    </div>
+    <label>API base URL
+      <input type="text" id="cfgUrl" placeholder="https://your-tunnel.trycloudflare.com/v1" />
+    </label>
+    <label>API key
+      <input type="password" id="cfgKey" placeholder="sk-amine-…" autocomplete="off" />
+    </label>
+    <label>Model
+      <input type="text" id="cfgModel" placeholder="qwen3-4b-fast" />
+    </label>
+    <label>System prompt
+      <textarea id="cfgSystem" rows="4"></textarea>
+    </label>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="testConnBtn">Test connection</button>
+      <button class="btn-primary" id="saveSettingsBtn">Save</button>
+    </div>
+    <p class="modal-note" id="settingsMsg"></p>
+    <div class="shortcuts">
+      <h3>Keyboard shortcuts</h3>
+      <div><kbd>Enter</kbd> Send · <kbd>Shift Enter</kbd> New line</div>
+      <div><kbd>Ctrl K</kbd> New chat · <kbd>Esc</kbd> Stop / close</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script src="config.js" onerror="window.AMINOX_CONFIG=null"></script>
+<script src="app.js"></script>
+</body>
+</html>
